@@ -11,3 +11,16 @@ type SendSingleMsgReq struct {
 	Ex              string                 `json:"ex"`
 }
 type SendSingleMsgResp struct{}
+
+// SendGroupMsgReq defines a minimal payload for OpenIM POST /msg/send_msg.
+type SendGroupMsgReq struct {
+	SendID       string          `json:"sendID"`
+	GroupID      string          `json:"groupID"`
+	Content      map[string]any  `json:"content"`
+	ContentType  int32           `json:"contentType"`
+	SessionType  int32           `json:"sessionType"`
+	IsOnlineOnly bool            `json:"isOnlineOnly"`
+	Options      map[string]bool `json:"options,omitempty"`
+}
+
+type SendGroupMsgResp struct{}

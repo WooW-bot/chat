@@ -34,10 +34,13 @@ type CallerInterface interface {
 	ForceOffLine(ctx context.Context, userID string) error
 	RegisterUser(ctx context.Context, users []*sdkws.UserInfo) error
 	FindGroupInfo(ctx context.Context, groupIDs []string) ([]*sdkws.GroupInfo, error)
+	GetGroupMembersInfo(ctx context.Context, groupID string, userIDs []string) ([]*sdkws.GroupMemberFullInfo, error)
 	UserRegisterCount(ctx context.Context, start int64, end int64) (map[string]int64, int64, error)
 	FriendUserIDs(ctx context.Context, userID string) ([]string, error)
 	AccountCheckSingle(ctx context.Context, userID string) (bool, error)
 	SendSimpleMsg(ctx context.Context, req *SendSingleMsgReq, key string) error
+	SendGroupOnlineCustomMsg(ctx context.Context, sendID, groupID, data string) error
+	SendGroupCustomTip(ctx context.Context, sendID, groupID, data, description string) error
 }
 
 type authToken struct {
@@ -190,6 +193,17 @@ func (c *Caller) FindGroupInfo(ctx context.Context, groupIDs []string) ([]*sdkws
 	return resp.GroupInfos, nil
 }
 
+func (c *Caller) GetGroupMembersInfo(ctx context.Context, groupID string, userIDs []string) ([]*sdkws.GroupMemberFullInfo, error) {
+	resp, err := getGroupMembersInfo.Call(ctx, c.imApi, &group.GetGroupMembersInfoReq{
+		GroupID: groupID,
+		UserIDs: userIDs,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp.Members, nil
+}
+
 func (c *Caller) UserRegisterCount(ctx context.Context, start int64, end int64) (map[string]int64, int64, error) {
 	resp, err := registerUserCount.Call(ctx, c.imApi, &user.UserRegisterCountReq{
 		Start: start,
@@ -223,6 +237,41 @@ func (c *Caller) AccountCheckSingle(ctx context.Context, userID string) (bool, e
 
 func (c *Caller) SendSimpleMsg(ctx context.Context, req *SendSingleMsgReq, key string) error {
 	_, err := sendSimpleMsg.CallWithQuery(ctx, c.imApi, req, map[string]string{botstruct.Key: key})
+	return err
+}
+
+func (c *Caller) SendGroupOnlineCustomMsg(ctx context.Context, sendID, groupID, data string) error {
+	_, err := sendGroupMsg.Call(ctx, c.imApi, &SendGroupMsgReq{
+		SendID:  sendID,
+		GroupID: groupID,
+		Content: map[string]any{
+			"data":        data,
+			"description": "",
+			"extension":   "",
+		},
+		ContentType:  constant.Custom,
+		SessionType:  constant.ReadGroupChatType,
+		IsOnlineOnly: true,
+	})
+	return err
+}
+
+func (c *Caller) SendGroupCustomTip(ctx context.Context, sendID, groupID, data, description string) error {
+	_, err := sendGroupMsg.Call(ctx, c.imApi, &SendGroupMsgReq{
+		SendID:  sendID,
+		GroupID: groupID,
+		Content: map[string]any{
+			"data":        data,
+			"description": description,
+			"extension":   "",
+		},
+		ContentType:  constant.Custom,
+		SessionType:  constant.ReadGroupChatType,
+		IsOnlineOnly: false,
+		Options: map[string]bool{
+			"unreadCount": false,
+		},
+	})
 	return err
 }
 

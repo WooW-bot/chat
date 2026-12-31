@@ -1,0 +1,33 @@
+# Local development SRS + optional LiveKit Egress stack for PaiChat live courses.
+#
+# Usage:
+#   docker compose -f chat/live/docker-compose.srs.yml up -d srs
+#   # Optional (for real-time LiveKit -> RTMP -> HLS bypass):
+#   docker compose -f chat/live/docker-compose.srs.yml --profile egress up -d
+#
+# Verify HLS output once pushing to rtmp://<host>:1935/live/<streamKey>:
+#   http://<host>:8080/live/<streamKey>.m3u8
+services:
+  srs:
+    image: ossrs/srs:5
+    container_name: paichat-srs
+    restart: unless-stopped
+    ports:
+      - "1935:1935"    # RTMP ingest
+      - "18080:8080"   # HTTP-FLV / HLS (.m3u8) playback (avoid 8080 conflict)
+      - "1985:1985"    # SRS HTTP API
+    command: ["./objs/srs", "-c", "conf/docker.conf"]
+
+  egress:
+    image: livekit/egress:latest
+    container_name: paichat-livekit-egress
+    profiles: ["egress"]
+    restart: unless-stopped
+    environment:
+      - EGRESS_CONFIG_FILE=/etc/egress.yaml
+    volumes:
+      - ./egress.yaml:/etc/egress.yaml:ro
+    cap_add:
+      - SYS_ADMIN
+    depends_on:
+      - srs

@@ -19,6 +19,7 @@ import (
 	disetcd "github.com/openimsdk/chat/pkg/common/kdisc/etcd"
 	adminclient "github.com/openimsdk/chat/pkg/protocol/admin"
 	chatclient "github.com/openimsdk/chat/pkg/protocol/chat"
+	constantpb "github.com/openimsdk/protocol/constant"
 	"github.com/openimsdk/tools/discovery/etcd"
 	"github.com/openimsdk/tools/errs"
 	"github.com/openimsdk/tools/mw"
@@ -73,7 +74,20 @@ func Start(ctx context.Context, index int, cfg *Config) error {
 	mwApi := chatmw.New(adminClient)
 	gin.SetMode(gin.ReleaseMode)
 	engine := gin.New()
-	engine.Use(gin.Recovery(), mw.CorsHandler(), mw.GinParseOperationID())
+	engine.Use(gin.Recovery(), mw.CorsHandler())
+	// LiveKit server webhooks do not include OpenIM's operationID header.
+	engine.POST("/meeting/livekit/webhook", adminApi.LiveKitWebhook)
+	// SSE GET stream: ensure operationID is present before CheckToken runs,
+	// because GinParseOperationID only populates it reliably on POST requests.
+	engine.GET("/meeting/events", func(c *gin.Context) {
+		if opID := c.GetHeader(constantpb.OperationID); opID != "" {
+			c.Set(constantpb.OperationID, opID)
+		} else {
+			c.Set(constantpb.OperationID, fmt.Sprintf("sse-%d", time.Now().UnixNano()))
+		}
+		c.Next()
+	}, mwApi.CheckToken, adminApi.MeetingEvents)
+	engine.Use(mw.GinParseOperationID())
 	SetChatRoute(engine, adminApi, mwApi)
 
 	var (
@@ -141,6 +155,16 @@ func SetChatRoute(router gin.IRouter, chat *Api, mw *chatmw.MW) {
 	user.POST("/search/full", chat.SearchUserFullInfo)        // Search user's public information
 	user.POST("/search/public", chat.SearchUserPublicInfo)    // Search all information of the user
 	user.POST("/rtc/get_token", chat.GetTokenForVideoMeeting) // Get token for video meeting for the user
+
+	meeting := router.Group("/meeting", mw.CheckToken)
+	meeting.POST("/create", chat.CreateMeeting)
+	meeting.POST("/join", chat.JoinMeeting)
+	meeting.POST("/info", chat.GetMeetingInfo)
+	meeting.POST("/list", chat.ListMeetings)
+	meeting.POST("/leave", chat.LeaveMeeting)
+	meeting.POST("/end", chat.EndMeeting)
+	meeting.POST("/course_permission", chat.GetCoursePermission)
+	meeting.POST("/comment", chat.SendMeetingComment)
 
 	router.POST("/friend/search", mw.CheckToken, chat.SearchFriend)
 

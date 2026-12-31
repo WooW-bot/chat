@@ -7,3 +7,7 @@ rtc:
     enable_loopback_candidate: false
 keys:
     APIGPW3gnFTzqHH: 23ztfSqsfQ8hKkHzHTl3Z4bvaxro0snjk5jwbp5p6Q3
+webhook:
+    api_key: APIGPW3gnFTzqHH
+    urls:
+        - http://127.0.0.1:10008/meeting/livekit/webhook

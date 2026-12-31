@@ -1,0 +1,9 @@
+# LiveKit Egress configuration for local development.
+# Update api_key / api_secret / ws_url to match your running LiveKit server.
+api_key: APIGPW3gnFTzqHH
+api_secret: 23ztfSqsfQ8hKkHzHTl3Z4bvaxro0snjk5jwbp5p6Q3
+ws_url: ws://host.docker.internal:7880
+redis:
+  address: host.docker.internal:16379
+logging:
+  level: info
